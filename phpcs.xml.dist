@@ -40,5 +40,5 @@
     <config name="testVersion" value="8.2-"/>
 
     <!-- Minimum WP version for deprecated function checks -->
-    <config name="minimum_wp_version" value="5.8"/>
+    <config name="minimum_wp_version" value="5.9"/>
 </ruleset>

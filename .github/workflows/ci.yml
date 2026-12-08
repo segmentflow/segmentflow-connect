@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        php-version: ["8.2", "8.5"]
+        php-version: ["8.2", "8.5", "8.6"]
         wp-version: ["6.7", "latest"]
     services:
       mysql:
