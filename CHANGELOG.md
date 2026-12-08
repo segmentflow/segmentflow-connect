@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.6.1](https://github.com/segmentflow/segmentflow-connect/compare/v2.6.0...v2.6.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* declare compatibility with WordPress 7.2 and WooCommerce 11.3 ([50b8b45](https://github.com/segmentflow/segmentflow-connect/commit/50b8b453c606029d09ecaf42e8b4a8ab98e7cd90))
+* declare compatibility with WordPress 7.2 and WooCommerce 11.3 ([8a232bb](https://github.com/segmentflow/segmentflow-connect/commit/8a232bb02c99a845ae6e5378949762124b4fa368))
+
 ## [2.6.0](https://github.com/segmentflow/segmentflow-connect/compare/v2.5.1...v2.6.0) (2026-11-16)
 
 
