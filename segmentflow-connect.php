@@ -6,7 +6,7 @@
  * x-release-please-start-version
  * Version:     2.6.0
  * x-release-please-end
- * Requires at least: 5.8
+ * Requires at least: 5.9
  * Requires PHP: 8.2
  * Author:      Segmentflow
  * Author URI:  https://segmentflow.ai
@@ -16,7 +16,7 @@
  * Domain Path: /languages
  *
  * WC requires at least: 5.0
- * WC tested up to:      11.2
+ * WC tested up to:      11.3
  *
  * @package Segmentflow_Connect
  */
