@@ -27,6 +27,7 @@ pnpm-lock.yaml
 tsconfig.json
 tsdown.config.ts
 eslint.config.mjs
+vitest.config.ts
 
 # PHP dev tooling
 vendor
@@ -42,6 +43,7 @@ scripts
 
 # Documentation
 docs
+CLAUDE.md
 
 # WordPress.org assets (deployed separately via ASSETS_DIR)
 .wordpress-org
