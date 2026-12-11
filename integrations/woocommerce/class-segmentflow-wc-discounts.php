@@ -15,6 +15,13 @@
  *   - redemptions endpoint walks orders since a cursor and emits one row per
  *     (order, coupon) pair as the safety net for missed redemption webhooks.
  *
+ * Discount terms (segmentflow-main#4056):
+ *   - create accepts `eligibility` and `oncePerCustomer`, echoes what it saved,
+ *     and refuses an eligibility it can't apply, so no code is wider than chosen.
+ *   - lookups by code and by ID return both terms.
+ *   - GET /discounts/capabilities reports the kinds and terms this plugin can
+ *     apply. SegmentFlow.ai detects the feature by this route, not by version.
+ *
  * @package Segmentflow_Connect
  */
 
@@ -51,6 +58,11 @@ class Segmentflow_WC_Discounts {
 	 */
 	private const CODE_PATTERN     = '/^[A-Z0-9_\-]{3,20}$/';
 	private const CODE_REGEX_PARAM = '[A-Za-z0-9_\-]{3,20}';
+
+	/**
+	 * Discount kinds this plugin can create.
+	 */
+	private const SUPPORTED_KINDS = [ 'percentage' ];
 
 	/**
 	 * Options instance.
@@ -93,6 +105,16 @@ class Segmentflow_WC_Discounts {
 			[
 				'methods'             => WP_REST_Server::READABLE,
 				'callback'            => [ $this, 'get_coupon_by_code' ],
+				'permission_callback' => [ $this, 'verify_hmac' ],
+			]
+		);
+
+		register_rest_route(
+			self::REST_NAMESPACE,
+			'/discounts/capabilities',
+			[
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => [ $this, 'get_capabilities' ],
 				'permission_callback' => [ $this, 'verify_hmac' ],
 			]
 		);
@@ -270,8 +292,16 @@ class Segmentflow_WC_Discounts {
 	 *     "amount": 20,
 	 *     "minPurchaseAmount": 50,        // optional
 	 *     "expiresAt": "2026-09-01T00:00:00Z", // optional, ISO 8601
-	 *     "currency": "USD"               // advisory; Woo coupons are not currency-typed
+	 *     "currency": "USD",              // advisory; Woo coupons are not currency-typed
+	 *     "eligibility": "returning_customers", // optional: everyone (default) | returning_customers | new_customers
+	 *     "oncePerCustomer": true         // optional boolean, default false
 	 *   }
+	 *
+	 * Response (201):
+	 *   { "providerId": 123, "code": "summer20", "eligibility": "returning_customers", "oncePerCustomer": true }
+	 *
+	 * `code` is the stored code, which WooCommerce lower-cases. The terms in the response are read back from the saved coupon. A payload
+	 * without the terms makes a code for everyone, usable on every order.
 	 *
 	 * @param WP_REST_Request $request The request.
 	 * @return WP_REST_Response|WP_Error
@@ -295,6 +325,8 @@ class Segmentflow_WC_Discounts {
 		$amount       = $params['amount'] ?? null;
 		$min_purchase = $params['minPurchaseAmount'] ?? null;
 		$expires_at   = isset( $params['expiresAt'] ) ? (string) $params['expiresAt'] : '';
+		$eligibility  = $params['eligibility'] ?? Segmentflow_WC_Discount_Eligibility::EVERYONE;
+		$once         = $params['oncePerCustomer'] ?? false;
 
 		if ( '' === $code || 1 !== preg_match( self::CODE_PATTERN, $code ) ) {
 			return new WP_Error(
@@ -304,7 +336,7 @@ class Segmentflow_WC_Discounts {
 			);
 		}
 
-		if ( 'percentage' !== $kind ) {
+		if ( ! in_array( $kind, self::SUPPORTED_KINDS, true ) ) {
 			return new WP_Error(
 				'segmentflow_unsupported_kind',
 				/* translators: %s: discount kind */
@@ -325,6 +357,30 @@ class Segmentflow_WC_Discounts {
 			return new WP_Error(
 				'segmentflow_invalid_min_purchase',
 				__( 'minPurchaseAmount must be a non-negative number.', 'segmentflow-connect' ),
+				[ 'status' => 400 ]
+			);
+		}
+
+		if ( ! Segmentflow_WC_Discount_Eligibility::is_supported( $eligibility ) ) {
+			return new WP_Error(
+				'segmentflow_unsupported_eligibility',
+				sprintf(
+					/* translators: 1: eligibility value sent, 2: comma-separated list of supported values */
+					__( 'Discount eligibility "%1$s" is not supported in this plugin version. Supported: %2$s.', 'segmentflow-connect' ),
+					is_scalar( $eligibility ) ? (string) $eligibility : gettype( $eligibility ),
+					implode( ', ', Segmentflow_WC_Discount_Eligibility::supported_values() )
+				),
+				[
+					'status'    => 400,
+					'supported' => Segmentflow_WC_Discount_Eligibility::supported_values(),
+				]
+			);
+		}
+
+		if ( ! is_bool( $once ) ) {
+			return new WP_Error(
+				'segmentflow_invalid_once_per_customer',
+				__( 'oncePerCustomer must be true or false.', 'segmentflow-connect' ),
 				[ 'status' => 400 ]
 			);
 		}
@@ -364,6 +420,13 @@ class Segmentflow_WC_Discounts {
 			$coupon->set_date_expires( $expires_timestamp );
 		}
 
+		// WooCommerce counts uses per user by account, and by billing email for a guest.
+		if ( $once ) {
+			$coupon->set_usage_limit_per_user( 1 );
+		}
+
+		$coupon->update_meta_data( Segmentflow_WC_Discount_Eligibility::META_KEY, $eligibility );
+
 		$saved_id = $coupon->save();
 		if ( ! $saved_id ) {
 			return new WP_Error(
@@ -373,12 +436,59 @@ class Segmentflow_WC_Discounts {
 			);
 		}
 
+		// Echo the terms as stored, so SegmentFlow.ai can confirm the plugin applied them.
+		$saved = new WC_Coupon( (int) $saved_id );
+
+		return new WP_REST_Response(
+			array_merge(
+				[
+					'providerId' => (int) $saved_id,
+					'code'       => $coupon->get_code(),
+				],
+				self::serialize_terms( $saved )
+			),
+			201
+		);
+	}
+
+	// =========================================================================
+	// GET /discounts/capabilities
+	// =========================================================================
+
+	/**
+	 * Report the discount kinds and terms this plugin can apply.
+	 *
+	 * Response (200):
+	 *   {
+	 *     "kinds": ["percentage"],
+	 *     "eligibility": ["everyone", "returning_customers", "new_customers"],
+	 *     "oncePerCustomer": true
+	 *   }
+	 *
+	 * A plugin older than this route answers `rest_no_route` (404), which
+	 * means percentage codes for everyone, not once per customer.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response|WP_Error
+	 *
+	 * @SuppressWarnings(PHPMD.UnusedFormalParameter)
+	 */
+	public function get_capabilities( WP_REST_Request $request ): WP_REST_Response|WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature.
+		if ( ! class_exists( 'WC_Coupon' ) ) {
+			return new WP_Error(
+				'segmentflow_woocommerce_inactive',
+				__( 'WooCommerce is not active on this site.', 'segmentflow-connect' ),
+				[ 'status' => 503 ]
+			);
+		}
+
 		return new WP_REST_Response(
 			[
-				'providerId' => (int) $saved_id,
-				'code'       => $coupon->get_code(),
+				'kinds'           => self::SUPPORTED_KINDS,
+				'eligibility'     => Segmentflow_WC_Discount_Eligibility::supported_values(),
+				'oncePerCustomer' => true,
 			],
-			201
+			200
 		);
 	}
 
@@ -656,6 +766,22 @@ class Segmentflow_WC_Discounts {
 			'minPurchaseAmount' => '' === $min_amount || null === $min_amount ? null : (float) $min_amount,
 			'expiresAt'         => $expires ? $expires->format( DATE_ATOM ) : null,
 			'currency'          => Segmentflow_WC_Helper::get_currency(),
+		] + self::serialize_terms( $coupon );
+	}
+
+	/**
+	 * The coupon's discount terms in the API contract shape.
+	 *
+	 * `oncePerCustomer` is true when WooCommerce limits the coupon to one use
+	 * per user, whoever set that limit.
+	 *
+	 * @param WC_Coupon $coupon The coupon.
+	 * @return array{eligibility: string, oncePerCustomer: bool}
+	 */
+	private static function serialize_terms( WC_Coupon $coupon ): array {
+		return [
+			'eligibility'     => Segmentflow_WC_Discount_Eligibility::get_for_coupon( $coupon ),
+			'oncePerCustomer' => 1 === (int) $coupon->get_usage_limit_per_user(),
 		];
 	}
 
