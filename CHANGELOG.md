@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.7.0](https://github.com/segmentflow/segmentflow-connect/compare/v2.6.1...v2.7.0) (2026-12-11)
+
+
+### Features
+
+* **woocommerce:** discount eligibility and once per customer on coupons ([#32](https://github.com/segmentflow/segmentflow-connect/issues/32)) ([98ada2a](https://github.com/segmentflow/segmentflow-connect/commit/98ada2a2b9a651ac3ef6e2706e2f6db64470cd0d))
+
 ## [2.6.1](https://github.com/segmentflow/segmentflow-connect/compare/v2.6.0...v2.6.1) (2026-12-08)
 
 
