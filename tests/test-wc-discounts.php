@@ -12,8 +12,8 @@
 /**
  * Class Test_WC_Discounts
  *
- * Covers create / get-by-code / get / delete / status / redemptions plus HMAC auth
- * on every endpoint.
+ * Covers create (with discount terms) / get-by-code / get / delete / status /
+ * redemptions / capabilities plus HMAC auth on every endpoint.
  */
 class Test_WC_Discounts extends WP_UnitTestCase {
 
@@ -52,7 +52,7 @@ class Test_WC_Discounts extends WP_UnitTestCase {
 
 		$options   = new Segmentflow_Options();
 		$discounts = new Segmentflow_WC_Discounts( $options );
-		$discounts->register_routes();
+		add_action( 'rest_api_init', [ $discounts, 'register_routes' ] );
 
 		do_action( 'rest_api_init' );
 	}
@@ -146,7 +146,8 @@ class Test_WC_Discounts extends WP_UnitTestCase {
 		$data = $response->get_data();
 		$this->assertArrayHasKey( 'providerId', $data );
 		$this->assertGreaterThan( 0, $data['providerId'] );
-		$this->assertEquals( 'SUMMER20', $data['code'] );
+		// WooCommerce lower-cases coupon codes (woocommerce_coupon_code filter).
+		$this->assertEqualsIgnoringCase( 'SUMMER20', $data['code'] );
 
 		$coupon = new WC_Coupon( (int) $data['providerId'] );
 		$this->assertEquals( 'percent', $coupon->get_discount_type() );
@@ -170,7 +171,8 @@ class Test_WC_Discounts extends WP_UnitTestCase {
 		$response = $this->server->dispatch( $request );
 
 		$this->assertEquals( 201, $response->get_status() );
-		$this->assertEquals( 'WELCOME10', $response->get_data()['code'] );
+		// WooCommerce lower-cases coupon codes (woocommerce_coupon_code filter).
+		$this->assertEqualsIgnoringCase( 'WELCOME10', $response->get_data()['code'] );
 	}
 
 	/**
@@ -252,6 +254,185 @@ class Test_WC_Discounts extends WP_UnitTestCase {
 	}
 
 	// =========================================================================
+	// POST /discounts — discount terms (segmentflow-main#4056)
+	// =========================================================================
+
+	/**
+	 * A payload without the terms (older SegmentFlow.ai) makes a code for
+	 * everyone with no per-customer limit, and the echo says so.
+	 */
+	public function test_create_coupon_without_terms_is_for_everyone_and_unlimited(): void {
+		$response = $this->dispatch_create(
+			[
+				'code'   => 'NOTERMS10',
+				'kind'   => 'percentage',
+				'amount' => 10,
+			]
+		);
+
+		$this->assertEquals( 201, $response->get_status() );
+		$data = $response->get_data();
+		$this->assertSame( 'everyone', $data['eligibility'] );
+		$this->assertFalse( $data['oncePerCustomer'] );
+
+		$coupon = new WC_Coupon( (int) $data['providerId'] );
+		$this->assertSame( 0, (int) $coupon->get_usage_limit_per_user() );
+		$this->assertSame( 'everyone', $coupon->get_meta( Segmentflow_WC_Discount_Eligibility::META_KEY, true ) );
+	}
+
+	/**
+	 * Once per customer sets WooCommerce's usage limit per user to 1.
+	 */
+	public function test_create_coupon_once_per_customer_sets_usage_limit_per_user(): void {
+		$response = $this->dispatch_create(
+			[
+				'code'            => 'ONCE10',
+				'kind'            => 'percentage',
+				'amount'          => 10,
+				'oncePerCustomer' => true,
+			]
+		);
+
+		$this->assertEquals( 201, $response->get_status() );
+		$coupon = new WC_Coupon( (int) $response->get_data()['providerId'] );
+		$this->assertSame( 1, (int) $coupon->get_usage_limit_per_user() );
+		$this->assertSame( 0, (int) $coupon->get_usage_limit(), 'Only the per-user limit is set.' );
+	}
+
+	/**
+	 * oncePerCustomer: false leaves the coupon usable on every order.
+	 */
+	public function test_create_coupon_once_per_customer_false_leaves_no_limit(): void {
+		$response = $this->dispatch_create(
+			[
+				'code'            => 'MANY10',
+				'kind'            => 'percentage',
+				'amount'          => 10,
+				'oncePerCustomer' => false,
+			]
+		);
+
+		$this->assertEquals( 201, $response->get_status() );
+		$this->assertFalse( $response->get_data()['oncePerCustomer'] );
+		$coupon = new WC_Coupon( (int) $response->get_data()['providerId'] );
+		$this->assertSame( 0, (int) $coupon->get_usage_limit_per_user() );
+	}
+
+	/**
+	 * Each known eligibility is saved on the coupon.
+	 *
+	 * @dataProvider eligibility_values
+	 *
+	 * @param string $eligibility Eligibility value.
+	 */
+	public function test_create_coupon_saves_eligibility( string $eligibility ): void {
+		$response = $this->dispatch_create(
+			[
+				'code'        => 'ELIG' . strtoupper( substr( md5( $eligibility ), 0, 6 ) ),
+				'kind'        => 'percentage',
+				'amount'      => 10,
+				'eligibility' => $eligibility,
+			]
+		);
+
+		$this->assertEquals( 201, $response->get_status() );
+		$coupon = new WC_Coupon( (int) $response->get_data()['providerId'] );
+		$this->assertSame( $eligibility, $coupon->get_meta( Segmentflow_WC_Discount_Eligibility::META_KEY, true ) );
+		$this->assertSame( $eligibility, Segmentflow_WC_Discount_Eligibility::get_for_coupon( $coupon ) );
+	}
+
+	/**
+	 * Eligibility values the plugin applies.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public function eligibility_values(): array {
+		return [
+			'everyone'            => [ 'everyone' ],
+			'returning customers' => [ 'returning_customers' ],
+			'new customers'       => [ 'new_customers' ],
+		];
+	}
+
+	/**
+	 * The create response echoes the terms read back from the saved coupon.
+	 */
+	public function test_create_coupon_echoes_saved_terms(): void {
+		$response = $this->dispatch_create(
+			[
+				'code'            => 'ECHO15',
+				'kind'            => 'percentage',
+				'amount'          => 15,
+				'eligibility'     => 'returning_customers',
+				'oncePerCustomer' => true,
+			]
+		);
+
+		$this->assertEquals( 201, $response->get_status() );
+		$data = $response->get_data();
+		$this->assertSame( [ 'providerId', 'code', 'eligibility', 'oncePerCustomer' ], array_keys( $data ) );
+		$this->assertSame( 'returning_customers', $data['eligibility'] );
+		$this->assertTrue( $data['oncePerCustomer'] );
+	}
+
+	/**
+	 * An eligibility value the plugin doesn't know is rejected with its own
+	 * error code, and no coupon is created.
+	 */
+	public function test_create_coupon_rejects_unknown_eligibility(): void {
+		$response = $this->dispatch_create(
+			[
+				'code'        => 'VIPONLY10',
+				'kind'        => 'percentage',
+				'amount'      => 10,
+				'eligibility' => 'vip_customers',
+			]
+		);
+
+		$this->assertEquals( 400, $response->get_status() );
+		$data = $response->get_data();
+		$this->assertSame( 'segmentflow_unsupported_eligibility', $data['code'] );
+		$this->assertSame( [ 'everyone', 'returning_customers', 'new_customers' ], $data['data']['supported'] );
+		$this->assertEquals( 0, wc_get_coupon_id_by_code( 'VIPONLY10' ) );
+	}
+
+	/**
+	 * A non-string eligibility is rejected the same way.
+	 */
+	public function test_create_coupon_rejects_non_string_eligibility(): void {
+		$response = $this->dispatch_create(
+			[
+				'code'        => 'ARRELIG10',
+				'kind'        => 'percentage',
+				'amount'      => 10,
+				'eligibility' => [ 'returning_customers' ],
+			]
+		);
+
+		$this->assertEquals( 400, $response->get_status() );
+		$this->assertSame( 'segmentflow_unsupported_eligibility', $response->get_data()['code'] );
+		$this->assertEquals( 0, wc_get_coupon_id_by_code( 'ARRELIG10' ) );
+	}
+
+	/**
+	 * oncePerCustomer must be a boolean.
+	 */
+	public function test_create_coupon_rejects_non_boolean_once_per_customer(): void {
+		$response = $this->dispatch_create(
+			[
+				'code'            => 'BADONCE10',
+				'kind'            => 'percentage',
+				'amount'          => 10,
+				'oncePerCustomer' => 'yes',
+			]
+		);
+
+		$this->assertEquals( 400, $response->get_status() );
+		$this->assertSame( 'segmentflow_invalid_once_per_customer', $response->get_data()['code'] );
+		$this->assertEquals( 0, wc_get_coupon_id_by_code( 'BADONCE10' ) );
+	}
+
+	// =========================================================================
 	// GET /discounts/by-code/{code}
 	// =========================================================================
 
@@ -266,9 +447,48 @@ class Test_WC_Discounts extends WP_UnitTestCase {
 
 		$this->assertEquals( 200, $response->get_status() );
 		$data = $response->get_data();
-		$this->assertEquals( 'BYCODE15', $data['code'] );
+		// WooCommerce stores coupon codes lower-case; lookups return the stored code.
+		$this->assertEqualsIgnoringCase( 'BYCODE15', $data['code'] );
 		$this->assertEquals( 'percentage', $data['kind'] );
 		$this->assertEquals( 15.0, $data['amount'] );
+	}
+
+	/**
+	 * Fetch by code returns both terms.
+	 */
+	public function test_get_coupon_by_code_returns_terms(): void {
+		$this->dispatch_create(
+			[
+				'code'            => 'TERMCODE10',
+				'kind'            => 'percentage',
+				'amount'          => 10,
+				'eligibility'     => 'new_customers',
+				'oncePerCustomer' => true,
+			]
+		);
+
+		$response = $this->server->dispatch( $this->build_signed_request( 'GET', '/segmentflow/v1/discounts/by-code/TERMCODE10', '' ) );
+
+		$this->assertEquals( 200, $response->get_status() );
+		$this->assertSame( 'new_customers', $response->get_data()['eligibility'] );
+		$this->assertTrue( $response->get_data()['oncePerCustomer'] );
+	}
+
+	/**
+	 * A coupon made outside Segmentflow reads as everyone, not once per customer.
+	 */
+	public function test_get_coupon_by_code_reports_defaults_for_hand_made_coupon(): void {
+		$coupon = new WC_Coupon();
+		$coupon->set_code( 'HANDMADE10' );
+		$coupon->set_discount_type( 'percent' );
+		$coupon->set_amount( '10' );
+		$coupon->save();
+
+		$response = $this->server->dispatch( $this->build_signed_request( 'GET', '/segmentflow/v1/discounts/by-code/HANDMADE10', '' ) );
+
+		$this->assertEquals( 200, $response->get_status() );
+		$this->assertSame( 'everyone', $response->get_data()['eligibility'] );
+		$this->assertFalse( $response->get_data()['oncePerCustomer'] );
 	}
 
 	/**
@@ -298,8 +518,31 @@ class Test_WC_Discounts extends WP_UnitTestCase {
 		$this->assertEquals( 200, $response->get_status() );
 		$data = $response->get_data();
 		$this->assertEquals( $id, $data['providerId'] );
-		$this->assertEquals( 'BYID25', $data['code'] );
+		// WooCommerce stores coupon codes lower-case; lookups return the stored code.
+		$this->assertEqualsIgnoringCase( 'BYID25', $data['code'] );
 		$this->assertEquals( 100.0, $data['minPurchaseAmount'] );
+	}
+
+	/**
+	 * Fetch by ID returns both terms.
+	 */
+	public function test_get_coupon_by_id_returns_terms(): void {
+		$response = $this->dispatch_create(
+			[
+				'code'            => 'TERMID10',
+				'kind'            => 'percentage',
+				'amount'          => 10,
+				'eligibility'     => 'returning_customers',
+				'oncePerCustomer' => false,
+			]
+		);
+		$id       = (int) $response->get_data()['providerId'];
+
+		$response = $this->server->dispatch( $this->build_signed_request( 'GET', '/segmentflow/v1/discounts/' . $id, '' ) );
+
+		$this->assertEquals( 200, $response->get_status() );
+		$this->assertSame( 'returning_customers', $response->get_data()['eligibility'] );
+		$this->assertFalse( $response->get_data()['oncePerCustomer'] );
 	}
 
 	/**
@@ -402,6 +645,43 @@ class Test_WC_Discounts extends WP_UnitTestCase {
 		$response = $this->server->dispatch( $request );
 
 		$this->assertEquals( 404, $response->get_status() );
+	}
+
+	// =========================================================================
+	// GET /discounts/capabilities
+	// =========================================================================
+
+	/**
+	 * Capabilities report percentage codes only, every eligibility and once per customer.
+	 */
+	public function test_capabilities_reports_kinds_and_terms(): void {
+		$response = $this->server->dispatch( $this->build_signed_request( 'GET', '/segmentflow/v1/discounts/capabilities', '' ) );
+
+		$this->assertEquals( 200, $response->get_status() );
+		$this->assertSame(
+			[
+				'kinds'           => [ 'percentage' ],
+				'eligibility'     => [ 'everyone', 'returning_customers', 'new_customers' ],
+				'oncePerCustomer' => true,
+			],
+			$response->get_data()
+		);
+	}
+
+	/**
+	 * Capabilities need the same HMAC signature as the other discount routes.
+	 */
+	public function test_capabilities_requires_signature(): void {
+		$unsigned = $this->server->dispatch( new WP_REST_Request( 'GET', '/segmentflow/v1/discounts/capabilities' ) );
+		$this->assertEquals( 401, $unsigned->get_status() );
+		$this->assertEquals( 'segmentflow_missing_signature', $unsigned->get_data()['code'] ?? '' );
+
+		$request = new WP_REST_Request( 'GET', '/segmentflow/v1/discounts/capabilities' );
+		$request->set_header( 'x-segmentflow-timestamp', (string) time() );
+		$request->set_header( 'x-segmentflow-signature', 'deadbeef' );
+		$bad = $this->server->dispatch( $request );
+		$this->assertEquals( 401, $bad->get_status() );
+		$this->assertEquals( 'segmentflow_bad_signature', $bad->get_data()['code'] ?? '' );
 	}
 
 	// =========================================================================
@@ -516,6 +796,18 @@ class Test_WC_Discounts extends WP_UnitTestCase {
 		}
 
 		return $request;
+	}
+
+	/**
+	 * POST a signed create request.
+	 *
+	 * @param array<string, mixed> $payload Create payload.
+	 * @return WP_REST_Response
+	 */
+	private function dispatch_create( array $payload ): WP_REST_Response {
+		return $this->server->dispatch(
+			$this->build_signed_request( 'POST', '/segmentflow/v1/discounts', (string) wp_json_encode( $payload ) )
+		);
 	}
 
 	/**

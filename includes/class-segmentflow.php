@@ -61,6 +61,7 @@ class Segmentflow {
 			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-helper.php';
 			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-server-events.php';
 			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-webhooks.php';
+			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-discount-eligibility.php';
 			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-discounts.php';
 		}
 
@@ -118,6 +119,14 @@ class Segmentflow {
 		$api           = new Segmentflow_API( $options );
 		$server_events = new Segmentflow_Server_Events( $options, $api );
 		$server_events->register_hooks();
+
+		// CONDITIONAL: enforce discount eligibility on Segmentflow coupons whenever
+		// WooCommerce is active. Not gated on the integration toggle or the
+		// connection, so a coupon never becomes wider than the merchant chose.
+		if ( Segmentflow_Helper::is_woocommerce_active() ) {
+			$wc_discount_eligibility = new Segmentflow_WC_Discount_Eligibility();
+			$wc_discount_eligibility->register_hooks();
+		}
 
 		// CONDITIONAL: WooCommerce enrichment.
 		// Class files are always loaded when WC is active (see load_dependencies()),
