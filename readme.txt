@@ -150,6 +150,9 @@ screen.
 
 == Changelog ==
 
+= 2.7.1 =
+* Fix: classic checkout now tells shoppers why a code for returning or new customers was refused, instead of only saying the coupon is invalid
+
 = 2.7.0 =
 * WooCommerce: discount codes can be limited to returning customers or new customers, checked when the code is applied and again at checkout
 * WooCommerce: discount codes can be limited to one use per customer

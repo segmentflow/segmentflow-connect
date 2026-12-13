@@ -15,6 +15,10 @@
  *      checkout through `woocommerce_after_checkout_validation`, block
  *      checkout through `woocommerce_checkout_validate_order_before_payment`.
  *
+ * WooCommerce also re-checks the cart's coupons by itself on the cart page and
+ * early in classic checkout. It removes a refused code and only says that it
+ * is invalid, so `woocommerce_coupon_error` puts our reason in that notice.
+ *
  * Earlier orders are matched by customer account or by billing email, and
  * only orders with a paid status (`wc_get_is_paid_statuses()`) count.
  *
@@ -87,6 +91,7 @@ class Segmentflow_WC_Discount_Eligibility {
 	 */
 	public function register_hooks(): void {
 		add_filter( 'woocommerce_coupon_is_valid', [ $this, 'filter_coupon_is_valid' ], 10, 3 );
+		add_filter( 'woocommerce_coupon_error', [ $this, 'filter_removed_coupon_error' ], 10, 3 );
 		add_action( 'woocommerce_after_checkout_validation', [ $this, 'validate_classic_checkout' ], 10, 2 );
 		add_action( 'woocommerce_checkout_validate_order_before_payment', [ $this, 'validate_order_before_payment' ], 10, 2 );
 	}
@@ -127,10 +132,38 @@ class Segmentflow_WC_Discount_Eligibility {
 	}
 
 	/**
+	 * Say why a code was removed from the cart, when eligibility is the reason.
+	 *
+	 * WooCommerce validates the coupon, then asks for the "removed" message on
+	 * the same object, which still holds the reason it was refused. A code
+	 * removed for any other reason keeps WooCommerce's message.
+	 *
+	 * @param string         $error  The message for the shopper.
+	 * @param int            $code   WooCommerce coupon error code.
+	 * @param WC_Coupon|null $coupon The coupon.
+	 * @return string
+	 */
+	public function filter_removed_coupon_error( $error, $code, $coupon = null ) {
+		if ( WC_Coupon::E_WC_COUPON_INVALID_REMOVED !== (int) $code || ! $coupon instanceof WC_Coupon ) {
+			return $error;
+		}
+
+		$message = $this->refusal_message( $coupon, get_current_user_id(), $this->session_emails() );
+		if ( null === $message || esc_html( $message ) !== $coupon->get_error_message() ) {
+			return $error;
+		}
+
+		return esc_html( $message );
+	}
+
+	/**
 	 * Classic checkout: check every applied code against the submitted billing email.
 	 *
-	 * A refused code is removed from the cart and the order is stopped with
-	 * the reason, so the shopper sees the new total before paying.
+	 * WooCommerce has usually removed a refused code by now (see
+	 * filter_removed_coupon_error()). This catches one it kept because the
+	 * submitted email didn't reach the session. The code is removed and the
+	 * order is stopped with the reason, so the shopper sees the new total
+	 * before paying.
 	 *
 	 * @param array    $data   Posted checkout data.
 	 * @param WP_Error $errors Checkout errors.
