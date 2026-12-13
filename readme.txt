@@ -150,6 +150,10 @@ screen.
 
 == Changelog ==
 
+= 2.7.0 =
+* WooCommerce: discount codes can be limited to returning customers or new customers, checked when the code is applied and again at checkout
+* WooCommerce: discount codes can be limited to one use per customer
+
 = 2.6.1 =
 * Declare compatibility with WordPress 7.2 and WooCommerce 11.3
 * Require WordPress 5.9 or later
