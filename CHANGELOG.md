@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.7.1](https://github.com/segmentflow/segmentflow-connect/compare/v2.7.0...v2.7.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **woocommerce:** say why classic checkout refuses a code ([#35](https://github.com/segmentflow/segmentflow-connect/issues/35)) ([4883511](https://github.com/segmentflow/segmentflow-connect/commit/488351171cae467732550a49cacee67097eea80a))
+
 ## [2.7.0](https://github.com/segmentflow/segmentflow-connect/compare/v2.6.1...v2.7.0) (2026-12-13)
 
 
