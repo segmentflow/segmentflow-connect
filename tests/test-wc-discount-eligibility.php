@@ -266,6 +266,62 @@ class Test_WC_Discount_Eligibility extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Classic checkout tells a first-time guest why the code was refused, when
+	 * the code was applied before the email was known. WooCommerce re-checks the
+	 * cart's coupons, and removes refused ones, before our checkout hook runs.
+	 */
+	public function test_classic_place_order_says_returning_customers_only(): void {
+		$this->make_coupon( 'BACK43', 'returning_customers' );
+
+		$messages = $this->place_classic_order( 'back43', 'first@example.com' );
+
+		$this->assertCount( 1, $messages );
+		$this->assertStringContainsString( self::RETURNING_ONLY, $messages[0] );
+		$this->assertSame( [], $this->cart()->get_applied_coupons() );
+	}
+
+	/**
+	 * Classic checkout tells a returning guest why a new-customers code was refused.
+	 */
+	public function test_classic_place_order_says_first_order_only(): void {
+		$this->make_coupon( 'WELCOME43', 'new_customers' );
+		$this->paid_order( 0, 'returning@example.com' );
+
+		$messages = $this->place_classic_order( 'welcome43', 'returning@example.com' );
+
+		$this->assertCount( 1, $messages );
+		$this->assertStringContainsString( self::NEW_ONLY, $messages[0] );
+		$this->assertSame( [], $this->cart()->get_applied_coupons() );
+	}
+
+	/**
+	 * An eligible guest places a classic order with the code and sees no error.
+	 */
+	public function test_classic_place_order_accepts_returning_guest(): void {
+		$this->make_coupon( 'BACK44', 'returning_customers' );
+		$this->paid_order( 0, 'returning@example.com' );
+
+		$this->assertSame( [], $this->place_classic_order( 'back44', 'returning@example.com' ) );
+		$this->assertSame( [ 'back44' ], array_values( $this->cart()->get_applied_coupons() ) );
+	}
+
+	/**
+	 * A code removed for another reason keeps WooCommerce's own message, even
+	 * when the shopper isn't eligible for it either.
+	 */
+	public function test_classic_place_order_keeps_woocommerce_message_for_other_reasons(): void {
+		$coupon = $this->make_coupon( 'BACK45', 'returning_customers' );
+		$coupon->set_date_expires( time() - DAY_IN_SECONDS );
+		$coupon->save();
+
+		$messages = $this->place_classic_order( 'back45', 'first@example.com' );
+
+		$this->assertCount( 1, $messages );
+		$this->assertStringNotContainsString( self::RETURNING_ONLY, $messages[0] );
+		$this->assertStringContainsString( 'back45', $messages[0] );
+	}
+
+	/**
 	 * Block checkout's order validation hook refuses a returning guest's new-customers code.
 	 */
 	public function test_block_checkout_hook_refuses_returning_guest(): void {
@@ -358,6 +414,50 @@ class Test_WC_Discount_Eligibility extends WP_UnitTestCase {
 		$order->set_status( 'checkout-draft' );
 		$order->save();
 		return $order;
+	}
+
+	/**
+	 * Run the classic checkout's own validation, as "Place order" does: the
+	 * submitted email is saved to the session first, then WooCommerce checks
+	 * the cart and fires the checkout hooks.
+	 *
+	 * @param string $code          Code applied before the email was known.
+	 * @param string $billing_email Billing email submitted at checkout.
+	 * @return string[] Every error about the code that the shopper sees.
+	 */
+	private function place_classic_order( string $code, string $billing_email ): array {
+		$cart = $this->cart();
+		$cart->set_applied_coupons( [ $code ] );
+		wc_clear_notices();
+		WC()->customer->set_billing_email( $billing_email );
+
+		$data     = [
+			'billing_email'             => $billing_email,
+			'billing_country'           => 'US',
+			'shipping_country'          => 'US',
+			'ship_to_different_address' => false,
+			'shipping_method'           => [],
+			'payment_method'            => '',
+		];
+		$errors   = new WP_Error();
+		$validate = new ReflectionMethod( WC_Checkout::class, 'validate_checkout' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$validate->setAccessible( true );
+		}
+		$validate->invokeArgs( WC()->checkout(), [ &$data, &$errors ] );
+
+		$messages = array_merge(
+			array_column( wc_get_notices( 'error' ), 'notice' ),
+			$errors->get_error_messages( 'segmentflow_coupon_not_eligible' )
+		);
+		wc_clear_notices();
+
+		return array_values(
+			array_filter(
+				$messages,
+				static fn( $message ) => false !== stripos( $message, $code )
+			)
+		);
 	}
 
 	/**
