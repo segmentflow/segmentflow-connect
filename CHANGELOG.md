@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.7.2](https://github.com/segmentflow/segmentflow-connect/compare/v2.7.1...v2.7.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **admin:** describe forms, newsletters and segments as they work today ([#37](https://github.com/segmentflow/segmentflow-connect/issues/37)) ([da2be10](https://github.com/segmentflow/segmentflow-connect/commit/da2be1072732e492d5db602e166941b427f07141))
+
 ## [2.7.1](https://github.com/segmentflow/segmentflow-connect/compare/v2.7.0...v2.7.1) (2026-12-13)
 
 
