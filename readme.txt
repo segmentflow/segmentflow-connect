@@ -17,18 +17,18 @@ AI email marketing for WooCommerce: Growth Copilot, segments, journeys, broadcas
 Segmentflow Connect links your WordPress site or WooCommerce store to [Segmentflow](https://segmentflow.ai), AI email marketing for ecommerce. Your customers, orders, and products sync to Segmentflow, and you get:
 
 * **Growth Copilot** -- Describe a goal in plain English, like "win back customers who haven't ordered in 60 days". Growth Copilot drafts the audience, the emails, and the journey or broadcast. Nothing is sent until you approve it.
-* **Segments** -- 11 ready-to-use customer segments, such as Repeat Customers and Dormant Customers, that update as orders come in. Describe any other segment in plain English and the AI builds it.
+* **Segments** -- 13 ready-to-use customer segments, such as Repeat Customers and Dormant Customers, that update as orders come in. Describe any other segment in plain English and the AI builds it.
 * **Journeys** -- Automated welcome, abandoned cart, post-purchase, and win-back emails, with delays, splits, and A/B tests.
 * **Broadcasts** -- One-off campaigns with delivery, open, and click stats, plus the orders and revenue each one brings in.
-* **Newsletters** -- Recurring newsletters, with an edition for each language your customers speak.
-* **Lead magnets** -- Popup, inline, and slide-in signup forms for your site. New subscribers join a segment and can get a lead magnet email or start a journey.
+* **Newsletters** -- Send newsletter issues on the dates you pick, with an edition for each language your customers speak.
+* **Lead magnets** -- Popup and inline signup forms for your site. New subscribers join a segment and can get a lead magnet email or start a journey.
 * **Email builder** -- Edit emails by hand, add products from your store, or ask Email AI to write or rewrite any part. Your brand kit (logo, colors, and fonts) is built from your website.
 
 = Works on Any WordPress Site =
 
 Segmentflow Connect works on **any WordPress site** -- WooCommerce is optional. On a plain WordPress site, you get:
 
-* Page view tracking
+* Page view tracking for identified visitors (anonymous browsing isn't tracked)
 * Automatic visitor identification for logged-in users
 * Browser context and referrer tracking
 
@@ -39,7 +39,7 @@ When WooCommerce is active, Segmentflow Connect automatically enables additional
 * **Automatic data sync** -- Customers, orders, and products sync to Segmentflow
 * **Real-time webhooks** -- New orders, customer updates, and product changes are sent instantly
 * **Cart context** -- Cart hash, currency, WooCommerce customer ID, and checkout language (`locale`) enrichment
-* **Pre-built segments** -- 11 ready-to-use customer segments (Repeat Customers, Churning Customers, etc.)
+* **Pre-built segments** -- 13 ready-to-use customer segments (Repeat Customers, Churning Customers, etc.)
 * **Revenue attribution** -- Track which email campaigns drive revenue
 
 = How It Works =

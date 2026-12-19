@@ -114,7 +114,7 @@ $segmentflow_websites_url = $segmentflow_app_host . '/websites';
 			</li>
 			<li>
 				<strong><?php esc_html_e( 'Create a lead magnet or form', 'segmentflow-connect' ); ?></strong>
-				<?php echo ' &mdash; ' . esc_html__( 'Use the form builder to design a popup, inline, or slide-in form and assign it to your website.', 'segmentflow-connect' ); ?>
+				<?php echo ' &mdash; ' . esc_html__( 'Use the form builder to design a popup or inline form and assign it to your website.', 'segmentflow-connect' ); ?>
 			</li>
 			<li>
 				<strong><?php esc_html_e( 'Publish the form', 'segmentflow-connect' ); ?></strong>
