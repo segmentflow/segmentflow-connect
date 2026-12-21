@@ -355,7 +355,7 @@ class Test_WC_Discounts extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The create response echoes the terms read back from the saved coupon.
+	 * The create response echoes the terms and code style read back from the saved coupon.
 	 */
 	public function test_create_coupon_echoes_saved_terms(): void {
 		$response = $this->dispatch_create(
@@ -370,7 +370,7 @@ class Test_WC_Discounts extends WP_UnitTestCase {
 
 		$this->assertEquals( 201, $response->get_status() );
 		$data = $response->get_data();
-		$this->assertSame( [ 'providerId', 'code', 'eligibility', 'oncePerCustomer' ], array_keys( $data ) );
+		$this->assertSame( [ 'providerId', 'code', 'eligibility', 'oncePerCustomer', 'codeStyle' ], array_keys( $data ) );
 		$this->assertSame( 'returning_customers', $data['eligibility'] );
 		$this->assertTrue( $data['oncePerCustomer'] );
 	}
@@ -652,7 +652,7 @@ class Test_WC_Discounts extends WP_UnitTestCase {
 	// =========================================================================
 
 	/**
-	 * Capabilities report percentage codes only, every eligibility and once per customer.
+	 * Capabilities report percentage codes only, every eligibility, once per customer and unique codes.
 	 */
 	public function test_capabilities_reports_kinds_and_terms(): void {
 		$response = $this->server->dispatch( $this->build_signed_request( 'GET', '/segmentflow/v1/discounts/capabilities', '' ) );
@@ -663,6 +663,7 @@ class Test_WC_Discounts extends WP_UnitTestCase {
 				'kinds'           => [ 'percentage' ],
 				'eligibility'     => [ 'everyone', 'returning_customers', 'new_customers' ],
 				'oncePerCustomer' => true,
+				'uniqueCodes'     => true,
 			],
 			$response->get_data()
 		);

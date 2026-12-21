@@ -62,6 +62,7 @@ class Segmentflow {
 			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-server-events.php';
 			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-webhooks.php';
 			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-discount-eligibility.php';
+			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-coupon-group.php';
 			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-discounts.php';
 		}
 
@@ -126,6 +127,10 @@ class Segmentflow {
 		if ( Segmentflow_Helper::is_woocommerce_active() ) {
 			$wc_discount_eligibility = new Segmentflow_WC_Discount_Eligibility();
 			$wc_discount_eligibility->register_hooks();
+
+			// A customer's unique code follows its group's pause, delete and end date.
+			$wc_coupon_group = new Segmentflow_WC_Coupon_Group();
+			$wc_coupon_group->register_hooks();
 		}
 
 		// CONDITIONAL: WooCommerce enrichment.
