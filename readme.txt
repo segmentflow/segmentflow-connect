@@ -150,6 +150,10 @@ screen.
 
 == Changelog ==
 
+= 2.8.0 =
+* WooCommerce: a Segmentflow discount can now give each customer their own single-use code
+* WooCommerce: pausing, resuming, changing the end date of or deleting such a discount applies to all of its codes
+
 = 2.7.1 =
 * Fix: classic checkout now tells shoppers why a code for returning or new customers was refused, instead of only saying the coupon is invalid
 
