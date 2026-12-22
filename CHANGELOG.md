@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.8.0](https://github.com/segmentflow/segmentflow-connect/compare/v2.7.2...v2.8.0) (2026-12-22)
+
+
+### Features
+
+* **woocommerce:** a unique discount code for each customer ([#39](https://github.com/segmentflow/segmentflow-connect/issues/39)) ([24c040f](https://github.com/segmentflow/segmentflow-connect/commit/24c040ff2037a2a2284abd7fd3500319e8223479))
+
 ## [2.7.2](https://github.com/segmentflow/segmentflow-connect/compare/v2.7.1...v2.7.2) (2026-12-19)
 
 
