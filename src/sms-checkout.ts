@@ -34,6 +34,7 @@ wc?.blocksCheckoutEvents?.checkoutEvents?.onCheckoutValidation?.(() => {
   if (
     !input ||
     input.disabled ||
+    input.closest('[hidden], [inert], [aria-hidden="true"]') ||
     !input.getClientRects().length ||
     getComputedStyle(input).visibility !== "visible"
   ) {
