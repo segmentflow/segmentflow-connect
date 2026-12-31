@@ -16,6 +16,7 @@ final class Segmentflow_WC_SMS_Checkout {
 		add_action( 'woocommerce_after_checkout_billing_form', [ self::class, 'classic_field' ] );
 		add_action( 'woocommerce_checkout_create_order', [ self::class, 'classic_order' ] );
 		add_action( 'woocommerce_init', [ self::class, 'block_field' ] );
+		add_action( 'woocommerce_blocks_enqueue_checkout_block_scripts_after', [ self::class, 'block_script' ] );
 		add_action( 'woocommerce_store_api_checkout_update_order_from_request', [ self::class, 'block_order' ], 10, 2 );
 	}
 
@@ -41,6 +42,17 @@ final class Segmentflow_WC_SMS_Checkout {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce validates checkout before creating the order.
 		$value = isset( $_POST['segmentflow_sms'] ) && is_string( $_POST['segmentflow_sms'] ) ? sanitize_key( wp_unslash( $_POST['segmentflow_sms'] ) ) : '';
 		self::record_choice( $order, $value );
+	}
+
+	/** Pass an untouched checkbox to the Store API only when the checkout displayed it. */
+	public static function block_script(): void {
+		wp_enqueue_script(
+			'segmentflow-sms-checkout',
+			SEGMENTFLOW_URL . 'assets/js/sms-checkout.iife.js',
+			[ 'wc-blocks-checkout-events', 'wc-blocks-data-store', 'wp-data' ],
+			SEGMENTFLOW_VERSION,
+			true
+		);
 	}
 
 	/** A per-order field avoids remembering a previous order's answer. */

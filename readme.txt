@@ -42,6 +42,10 @@ When WooCommerce is active, Segmentflow Connect automatically enables additional
 * **Pre-built segments** -- 13 ready-to-use customer segments (Repeat Customers, Churning Customers, etc.)
 * **Revenue attribution** -- Track which email campaigns drive revenue
 
+= Marketing SMS at checkout =
+
+In the WooCommerce tab of Segmentflow settings, turn on **Marketing SMS at checkout** and save. Classic and block checkout each show an optional “No marketing texts, please” checkbox. The plugin saves the start date automatically and sends the choice with the order. Leaving the box unticked does not subscribe the buyer to SMS.
+
 = How It Works =
 
 1. Install and activate this plugin
@@ -149,6 +153,9 @@ screen.
 10. Settings -- Debug mode, consent required, API host override
 
 == Changelog ==
+
+= 2.9.0 =
+* WooCommerce stores can offer a marketing SMS opt-out at checkout and record the customer's choice with the order.
 
 = 2.8.0 =
 * WooCommerce: a Segmentflow discount can now give each customer their own single-use code

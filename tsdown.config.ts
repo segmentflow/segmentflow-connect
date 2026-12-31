@@ -22,4 +22,5 @@ const shared: UserConfig = {
 export default defineConfig([
   { ...shared, entry: ["src/admin.ts"] },
   { ...shared, entry: ["src/storefront.ts"] },
+  { ...shared, entry: ["src/sms-checkout.ts"] },
 ]);
