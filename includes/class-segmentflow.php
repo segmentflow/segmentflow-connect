@@ -61,6 +61,7 @@ class Segmentflow {
 			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-helper.php';
 			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-server-events.php';
 			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-webhooks.php';
+			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-sms-checkout.php';
 			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-discount-eligibility.php';
 			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-coupon-group.php';
 			require_once SEGMENTFLOW_PATH . 'integrations/woocommerce/class-segmentflow-wc-discounts.php';
@@ -153,6 +154,10 @@ class Segmentflow {
 			// was restored. Runs on admin_init to avoid frontend overhead.
 			// register_webhooks() is idempotent — skips topics that already exist.
 			if ( $options->is_connected() && $options->get( 'webhook_secret' ) ) {
+				if ( $options->get( 'wc_sms_opt_out' ) ) {
+					Segmentflow_WC_SMS_Checkout::register_hooks();
+				}
+
 				$wc_webhooks = new Segmentflow_WC_Webhooks( $options );
 				add_action( 'admin_init', [ $wc_webhooks, 'register_webhooks' ] );
 

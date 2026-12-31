@@ -32,6 +32,8 @@ class Segmentflow_Options {
 		'segmentflow_consent_required'     => false,
 		// WooCommerce integration toggle (default: enabled when WC is active).
 		'segmentflow_wc_enabled'           => true,
+		'segmentflow_wc_sms_opt_out'       => false,
+		'segmentflow_wc_sms_since'         => '',
 		// Platform identifier: 'wordpress' or 'woocommerce'.
 		'segmentflow_connected_platform'   => '',
 		// WooCommerce webhook credentials (set during plugin connection flow).

@@ -140,6 +140,30 @@ class Segmentflow_Admin_Settings {
 			'segmentflow-woocommerce'
 		);
 
+		add_action( 'add_option_segmentflow_wc_sms_opt_out', [ __CLASS__, 'sms_setting_saved' ], 10, 2 );
+		add_action( 'update_option_segmentflow_wc_sms_opt_out', [ __CLASS__, 'sms_setting_saved' ], 10, 2 );
+		register_setting(
+			'segmentflow-woocommerce',
+			'segmentflow_wc_sms_opt_out',
+			[
+				'type'              => 'boolean',
+				'sanitize_callback' => 'rest_sanitize_boolean',
+				'default'           => false,
+			]
+		);
+
+		add_settings_field(
+			'segmentflow_wc_sms_opt_out',
+			__( 'Marketing SMS at checkout', 'segmentflow-connect' ),
+			[ __CLASS__, 'render_checkbox_field' ],
+			'segmentflow-woocommerce',
+			'segmentflow_wc_settings_section',
+			[
+				'id'          => 'segmentflow_wc_sms_opt_out',
+				'description' => __( 'Show “No marketing texts, please” at checkout. We record the start date automatically. This never subscribes buyers.', 'segmentflow-connect' ),
+			]
+		);
+
 		// WooCommerce enabled toggle.
 		register_setting(
 			'segmentflow-woocommerce',
@@ -179,6 +203,20 @@ class Segmentflow_Admin_Settings {
 	}
 
 	/**
+	 * A fresh activation starts a new period. Saving unchanged settings fires neither action.
+	 *
+	 * @param mixed $previous Option name on creation, previous value on update.
+	 * @param mixed $enabled  Sanitized new value.
+	 */
+	public static function sms_setting_saved( $previous, $enabled ): void {
+		if ( $enabled ) {
+			update_option( 'segmentflow_wc_sms_since', gmdate( 'Y-m-d' ), false );
+		} else {
+			delete_option( 'segmentflow_wc_sms_since' );
+		}
+	}
+
+	/**
 	 * Render a checkbox field.
 	 *
 	 * @param array{id: string, description: string} $args Field arguments.
@@ -191,6 +229,13 @@ class Segmentflow_Admin_Settings {
 			<?php echo esc_html( $args['description'] ); ?>
 		</label>
 		<?php
+		if ( 'segmentflow_wc_sms_opt_out' === $args['id'] && $value ) {
+			$since = get_option( 'segmentflow_wc_sms_since' );
+			if ( $since ) {
+				/* translators: %s: date the store enabled its checkout opt-out. */
+				echo '<p class="description">' . esc_html( sprintf( __( 'Enabled since %s', 'segmentflow-connect' ), $since ) ) . '</p>';
+			}
+		}
 	}
 
 	/**
