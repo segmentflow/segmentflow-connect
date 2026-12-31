@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.9.0](https://github.com/segmentflow/segmentflow-connect/compare/v2.8.0...v2.9.0) (2026-12-31)
+
+
+### Features
+
+* **woocommerce:** let customers opt out of marketing texts at checkout ([#42](https://github.com/segmentflow/segmentflow-connect/issues/42)) ([8593e3e](https://github.com/segmentflow/segmentflow-connect/commit/8593e3ece714213ad80aa39966af5ab14d7bc536))
+
+
+### Bug Fixes
+
+* **woocommerce:** record an untouched SMS opt-out when the block checkout shows it ([#44](https://github.com/segmentflow/segmentflow-connect/issues/44)) ([0ca4033](https://github.com/segmentflow/segmentflow-connect/commit/0ca4033a3a800fcdf01ba8710e76c3e3018a4143))
+
 ## [2.8.0](https://github.com/segmentflow/segmentflow-connect/compare/v2.7.2...v2.8.0) (2026-12-22)
 
 
