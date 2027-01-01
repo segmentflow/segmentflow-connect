@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.10.0](https://github.com/segmentflow/segmentflow-connect/compare/v2.9.0...v2.10.0) (2027-01-01)
+
+
+### Features
+
+* report WooCommerce plugin version and SMS soft opt-in status ([#45](https://github.com/segmentflow/segmentflow-connect/issues/45)) ([4dbaac5](https://github.com/segmentflow/segmentflow-connect/commit/4dbaac5338a1a4950dff1985e20c6de40eb6f2e0))
+
 ## [2.9.0](https://github.com/segmentflow/segmentflow-connect/compare/v2.8.0...v2.9.0) (2026-12-31)
 
 
