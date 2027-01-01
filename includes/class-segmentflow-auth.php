@@ -119,6 +119,7 @@ class Segmentflow_Auth {
 		// it comes from the single-use poll token and is never stored in plaintext
 		// on the backend. After this point, only the encrypted copy exists.
 		if ( ! empty( $webhook_secret ) && ! empty( $webhook_delivery_url ) ) {
+			$this->options->delete( 'wc_status_sent' );
 			$this->options->set( 'webhook_secret', $webhook_secret );
 			$this->options->set( 'webhook_delivery_url', $webhook_delivery_url );
 
@@ -184,6 +185,8 @@ class Segmentflow_Auth {
 		$this->options->delete( 'organization_id' );
 		$this->options->delete( 'connected_platform' );
 		$this->options->delete( 'webhook_secret' );
+		$this->options->delete( 'wc_status_sent' );
+		wp_clear_scheduled_hook( Segmentflow_WC_Status::HOOK );
 		$this->options->delete( 'webhook_delivery_url' );
 
 		return true;

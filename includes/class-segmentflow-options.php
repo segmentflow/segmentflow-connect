@@ -34,6 +34,7 @@ class Segmentflow_Options {
 		'segmentflow_wc_enabled'           => true,
 		'segmentflow_wc_sms_opt_out'       => false,
 		'segmentflow_wc_sms_since'         => '',
+		'segmentflow_wc_status_sent'       => [],
 		// Platform identifier: 'wordpress' or 'woocommerce'.
 		'segmentflow_connected_platform'   => '',
 		// WooCommerce webhook credentials (set during plugin connection flow).
