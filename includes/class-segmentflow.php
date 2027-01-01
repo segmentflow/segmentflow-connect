@@ -47,6 +47,7 @@ class Segmentflow {
 		require_once SEGMENTFLOW_PATH . 'includes/class-segmentflow-tracking.php';
 		require_once SEGMENTFLOW_PATH . 'includes/class-segmentflow-auth.php';
 		require_once SEGMENTFLOW_PATH . 'includes/class-segmentflow-api.php';
+		require_once SEGMENTFLOW_PATH . 'includes/class-segmentflow-wc-status.php';
 		require_once SEGMENTFLOW_PATH . 'includes/class-segmentflow-server-events.php';
 		require_once SEGMENTFLOW_PATH . 'includes/class-segmentflow-shortcodes.php';
 
@@ -121,6 +122,9 @@ class Segmentflow {
 		$api           = new Segmentflow_API( $options );
 		$server_events = new Segmentflow_Server_Events( $options, $api );
 		$server_events->register_hooks();
+
+		$wc_status = new Segmentflow_WC_Status( $options, $api );
+		$wc_status->register_hooks();
 
 		// CONDITIONAL: enforce discount eligibility on Segmentflow coupons whenever
 		// WooCommerce is active. Not gated on the integration toggle or the

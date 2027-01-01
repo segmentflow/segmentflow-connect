@@ -57,6 +57,9 @@ class Segmentflow_Lifecycle {
 	 * Segmentflow side.
 	 */
 	public function deactivate(): void {
+		wp_clear_scheduled_hook( Segmentflow_WC_Status::HOOK );
+		delete_option( 'segmentflow_wc_status_sent' );
+
 		// Remove WooCommerce webhooks on deactivation so they don't fire
 		// while the plugin is inactive (webhooks re-register on reconnect).
 		if ( Segmentflow_Helper::is_woocommerce_active() && class_exists( 'Segmentflow_WC_Webhooks' ) ) {

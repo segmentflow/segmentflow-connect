@@ -20,6 +20,7 @@ $segmentflow_write_key = get_option( 'segmentflow_write_key', '' );
 // Load the options class for cleanup.
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-segmentflow-options.php';
 
+wp_clear_scheduled_hook( 'segmentflow_report_wc_status' );
 Segmentflow_Options::delete_all();
 delete_option( 'segmentflow_activated_at' );
 

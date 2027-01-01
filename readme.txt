@@ -123,6 +123,7 @@ visitor has given consent via your cookie consent solution.
 The plugin communicates with the Segmentflow API (https://api.cloud.segmentflow.ai) to:
 
 * Check connection status during the initial setup flow
+* For connected WooCommerce stores, report the Segmentflow Connect version, whether the marketing SMS opt-out is enabled at checkout, and the report time. This runs in the background after setup, on changes and daily while the site is active. This report contains no customer data.
 * Notify Segmentflow when the plugin is disconnected or uninstalled
 
 = Segmentflow Dashboard =
